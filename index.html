@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Calculadora Terraplast</title>
+    
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+<header>
+    <div class="header-content">
+        <h1>TERRAPLAST - PEDIDOS 📊</h1>
+        <div class="controls">
+            <div class="search-box">
+                <input type="text" id="searchInput" placeholder="🔍 Buscar produto (nome, cor ou ref)..." onkeyup="filterProducts()">
+            </div>
+            <button class="btn-reset" onclick="resetForm()">🗑️ Limpar Tudo</button>
+        </div>
+    </div>
+</header>
+
+<div class="print-header">
+    <h2>TERRAPLAST - Pedido de Venda</h2>
+    <p id="print-date">Data: --/--/----</p>
+</div>
+
+<div class="container" id="app">
+    </div>
+
+<div class="print-summary">
+    <div class="print-row">
+        <span>Total Produtos:</span>
+        <strong id="print-total-products">R$ 0,00</strong>
+    </div>
+    <div class="print-row">
+        <span>Total IPI:</span>
+        <strong id="print-total-ipi">R$ 0,00</strong>
+    </div>
+    <div class="print-row big">
+        <span>TOTAL GERAL:</span>
+        <strong id="print-total-final">R$ 0,00</strong>
+    </div>
+</div>
+
+<div id="imageModal" class="image-modal" onclick="closeImage()">
+    <span class="close-modal">&times;</span>
+    <img class="modal-content" id="img01">
+</div>
+
+<div class="total-bar">
+    <div class="totals-group">
+        <div class="total-item mobile-hide">
+            <span>Total Prod.</span>
+            <strong id="grand-total-products">R$ 0,00</strong>
+        </div>
+        <div class="total-item mobile-hide">
+            <span>Total IPI</span>
+            <strong id="grand-total-ipi">R$ 0,00</strong>
+        </div>
+        <div class="total-item">
+            <span>TOTAL GERAL</span>
+            <strong id="grand-total-final">R$ 0,00</strong>
+        </div>
+    </div>
+    <div class="action-group">
+        <button class="btn-print" onclick="printOrder()">
+            🖨️ <span class="mobile-hide">Imprimir</span>
+        </button>
+        <button class="btn-whatsapp" onclick="generateWhatsApp()">
+            📱 <span>Enviar</span>
+        </button>
+    </div>
+</div>
+
+<script src="assets/js/script.js" defer></script>
+
+</body>
+</html>
