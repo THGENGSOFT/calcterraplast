@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Calculadora Terraplast</title>
-    
     <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
@@ -12,9 +11,17 @@
 <header>
     <div class="header-content">
         <h1>TERRAPLAST - PEDIDOS 📊</h1>
+        
+        <div class="discount-rules">
+            <div class="rule-item">Mínimo: <strong>25 Vols</strong></div>
+            <div class="rule-item">40 a 129 Vols: <strong>8%</strong></div>
+            <div class="rule-item">130 a 499 Vols: <strong>12%</strong></div>
+            <div class="rule-item">Acima de 500: <strong>16%</strong></div>
+        </div>
+
         <div class="controls">
             <div class="search-box">
-                <input type="text" id="searchInput" placeholder="🔍 Buscar produto (nome, cor ou ref)..." onkeyup="filterProducts()">
+                <input type="text" id="searchInput" placeholder="🔍 Buscar produto..." onkeyup="filterProducts()">
             </div>
             <button class="btn-reset" onclick="resetForm()">🗑️ Limpar Tudo</button>
         </div>
@@ -22,8 +29,19 @@
 </header>
 
 <div class="print-header">
-    <h2>TERRAPLAST - Pedido de Venda</h2>
-    <p id="print-date">Data: --/--/----</p>
+    <div class="print-logo-area">
+        <img src="assets/img/logo.png" alt="Logo MMB" onerror="this.style.display='none'">
+        <div class="company-info">
+            <h2>MMB REPRESENTAÇÕES</h2>
+            <p>Representante: Thiago Fagundes</p>
+            <p>Tel/WhatsApp: (41) 98784-0087</p>
+            <p>Email: thiago@mmbrepresentacoes.com.br</p>
+        </div>
+    </div>
+    <div class="print-meta">
+        <h3>PEDIDO DE VENDA - TERRAPLAST</h3>
+        <p id="print-date">Data: --/--/----</p>
+    </div>
 </div>
 
 <div class="container" id="app">
@@ -31,8 +49,12 @@
 
 <div class="print-summary">
     <div class="print-row">
-        <span>Total Produtos:</span>
-        <strong id="print-total-products">R$ 0,00</strong>
+        <span>Total Volumes:</span>
+        <strong id="print-total-volumes">0</strong>
+    </div>
+    <div class="print-row">
+        <span>Desconto Aplicado:</span>
+        <strong id="print-discount-applied">0%</strong>
     </div>
     <div class="print-row">
         <span>Total IPI:</span>
@@ -51,16 +73,16 @@
 
 <div class="total-bar">
     <div class="totals-group">
-        <div class="total-item mobile-hide">
-            <span>Total Prod.</span>
-            <strong id="grand-total-products">R$ 0,00</strong>
+        <div class="total-item">
+            <span style="font-size: 0.65rem;">Volumes (Mín 25)</span>
+            <strong id="grand-total-volumes">0</strong>
         </div>
         <div class="total-item mobile-hide">
-            <span>Total IPI</span>
-            <strong id="grand-total-ipi">R$ 0,00</strong>
+            <span>Desc. Atual</span>
+            <strong id="current-discount-display" style="color: #f1c40f;">0%</strong>
         </div>
         <div class="total-item">
-            <span>TOTAL GERAL</span>
+            <span>TOTAL FINAL</span>
             <strong id="grand-total-final">R$ 0,00</strong>
         </div>
     </div>

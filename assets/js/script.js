@@ -88,10 +88,7 @@ const rawData = [
 ];
 
 // --- MAPA DE IMAGENS ---
-// (Vazio por enquanto, aguardando arquivos)
-const imageMap = {
-    // "TSW-401": "TSW-401.jpg", 
-};
+const imageMap = {}; // Aguardando imagens
 
 // --- FUNÇÕES ---
 
@@ -108,11 +105,12 @@ const app = document.getElementById('app');
 const groups = groupBy(rawData, 'cat');
 let cart = {};
 
+// Variável para controle global do desconto
+let currentDiscountPercent = 0;
+
 function getImagePath(ref) {
     const filename = imageMap[ref];
-    if (filename) {
-        return `assets/img/${filename}`;
-    }
+    if (filename) return `assets/img/${filename}`;
     return '';
 }
 
@@ -129,7 +127,7 @@ function renderTable() {
     let html = '';
     
     for (const [category, items] of Object.entries(groups)) {
-        const catId = category.replace(/\s/g, '-').replace(/\//g, '-').replace(/[()]/g, ''); // Limpeza mais robusta para IDs
+        const catId = category.replace(/\s/g, '-').replace(/\//g, '-').replace(/[()]/g, '');
         html += `<div class="category-block" id="block-${catId}">
                     <div class="category-header" onclick="toggleCategory('${catId}')">
                         <span>${category}</span>
@@ -146,6 +144,7 @@ function renderTable() {
                                     <th class="col-ipi">IPI</th>
                                     <th class="col-price">PREÇO UN</th>
                                     <th class="col-qty">FARDOS</th>
+                                    <th class="col-total-units">TOTAL UNID</th>
                                     <th class="col-total">TOTAL+IPI</th>
                                 </tr>
                             </thead>
@@ -160,18 +159,24 @@ function renderTable() {
                 ? `<img src="${imgPath}" class="product-thumb" onclick="openImage(this)" onerror="this.src='https://placehold.co/50x50?text=Indisp'; this.onerror=null;">`
                 : `<span style="font-size:0.8em; color:#ccc;">S/ Foto</span>`;
 
-            html += `<tr id="row-${uniqueId}">
+            html += `<tr id="row-${uniqueId}" data-price="${item.price}" data-emb="${item.emb}" data-ipi="${item.ipi}">
                         <td class="col-img">${imgTag}</td>
                         <td class="col-ref">${item.ref}</td>
                         <td class="col-desc">${item.desc}</td>
                         <td class="col-emb">${item.emb}</td>
                         <td class="col-ipi">${ipiPercent}%</td>
-                        <td class="col-price">${formatCurrency(item.price)}</td>
+                        <td class="col-price">
+                            <div class="price-container">
+                                <span class="old-price" id="old-price-${uniqueId}">${formatCurrency(item.price)}</span>
+                                <span class="new-price" id="new-price-${uniqueId}">${formatCurrency(item.price)}</span>
+                            </div>
+                        </td>
                         <td class="col-qty">
                             <input type="number" min="0" 
-                                   oninput="updateItem(this, ${item.price}, ${item.emb}, ${item.ipi}, '${uniqueId}', '${category}', '${item.ref}', '${item.desc.replace(/'/g, "\\'").replace(/"/g, "&quot;")}')" 
+                                   oninput="updateItem('${uniqueId}', '${category.replace(/'/g, "\\'")}', '${item.ref}', '${item.desc.replace(/'/g, "\\'").replace(/"/g, "&quot;")}')" 
                                    placeholder="0" id="input-${uniqueId}">
                         </td>
+                        <td class="col-total-units" id="units-${uniqueId}">0</td>
                         <td class="col-total" id="total-${uniqueId}">R$ 0,00</td>
                      </tr>`;
         });
@@ -183,62 +188,100 @@ function renderTable() {
 
 renderTable();
 
-function updateItem(input, price, emb, ipi, uniqueId, category, ref, desc) {
-    const qty = parseInt(input.value) || 0;
+function updateItem(uniqueId, category, ref, desc) {
     const row = document.getElementById(`row-${uniqueId}`);
+    const input = document.getElementById(`input-${uniqueId}`);
+    const qty = parseInt(input.value) || 0;
     
+    // Recupera dados estáticos da linha (Preço Base)
+    const basePrice = parseFloat(row.getAttribute('data-price'));
+    const emb = parseInt(row.getAttribute('data-emb'));
+    const ipi = parseFloat(row.getAttribute('data-ipi'));
+
+    // Highlight row
     if (qty > 0) {
         row.classList.add('active-row');
+        cart[uniqueId] = { ref, desc, qty, basePrice, emb, ipi, category };
     } else {
         row.classList.remove('active-row');
-    }
-
-    const totalBase = price * emb * qty;
-    const totalIPI = totalBase * ipi;
-    const totalFinal = totalBase + totalIPI;
-
-    if (qty > 0) {
-        cart[uniqueId] = {
-            ref, desc, qty, price, emb, ipi,
-            totalBase, totalIPI, totalFinal,
-            category
-        };
-    } else {
         delete cart[uniqueId];
     }
 
-    document.getElementById(`total-${uniqueId}`).innerText = totalFinal > 0 ? formatCurrency(totalFinal) : 'R$ 0,00';
+    // Chama o recálculo global
     recalculateTotals();
 }
 
 function recalculateTotals() {
+    let grandTotalVolumes = 0;
+    
+    // 1. Calcula Volume Total
+    Object.values(cart).forEach(item => {
+        grandTotalVolumes += item.qty;
+    });
+
+    // 2. Define Porcentagem de Desconto
+    if (grandTotalVolumes >= 500) currentDiscountPercent = 0.16;
+    else if (grandTotalVolumes >= 130) currentDiscountPercent = 0.12;
+    else if (grandTotalVolumes >= 40) currentDiscountPercent = 0.08;
+    else currentDiscountPercent = 0;
+
+    // Atualiza badge de desconto e volume (com cor de alerta)
+    document.getElementById('current-discount-display').innerText = (currentDiscountPercent * 100) + "%";
+    
+    const volDisplay = document.getElementById('grand-total-volumes');
+    volDisplay.innerText = grandTotalVolumes;
+    if (grandTotalVolumes < 25) {
+        volDisplay.style.color = '#e74c3c'; // Vermelho se abaixo do mínimo
+    } else {
+        volDisplay.style.color = 'var(--primary-color)';
+    }
+
     let grandBase = 0;
     let grandIPI = 0;
     let grandFinal = 0;
     const catSubtotals = {};
 
-    Object.values(cart).forEach(item => {
-        grandBase += item.totalBase;
-        grandIPI += item.totalIPI;
-        grandFinal += item.totalFinal;
+    // 3. Recalcula valores de TODAS as linhas
+    Object.keys(cart).forEach(uniqueId => {
+        const item = cart[uniqueId];
+        
+        // Aplica desconto no preço unitário
+        const discountedPrice = item.basePrice * (1 - currentDiscountPercent);
+        
+        // Cálculos da Linha
+        const totalBase = discountedPrice * item.emb * item.qty;
+        const totalIPI = totalBase * item.ipi;
+        const totalLine = totalBase + totalIPI;
+        const totalUnits = item.emb * item.qty;
+
+        // Armazena valores finais
+        item.finalPrice = discountedPrice;
+        item.finalTotal = totalLine;
+
+        // Atualiza Interface da Linha
+        updateRowVisuals(uniqueId, item.basePrice, discountedPrice, totalLine, totalUnits);
+
+        // Somatórios Globais
+        grandBase += totalBase;
+        grandIPI += totalIPI;
+        grandFinal += totalLine;
 
         if (!catSubtotals[item.category]) catSubtotals[item.category] = 0;
-        catSubtotals[item.category] += item.totalFinal;
+        catSubtotals[item.category] += totalLine;
     });
 
-    // Atualiza Totais da Tela
-    document.getElementById('grand-total-products').innerText = formatCurrency(grandBase);
-    document.getElementById('grand-total-ipi').innerText = formatCurrency(grandIPI);
+    // 4. Atualiza Interface Global
     document.getElementById('grand-total-final').innerText = formatCurrency(grandFinal);
 
     // Atualiza Totais da IMPRESSÃO
-    if(document.getElementById('print-total-products')) {
-        document.getElementById('print-total-products').innerText = formatCurrency(grandBase);
+    if(document.getElementById('print-total-volumes')) {
+        document.getElementById('print-total-volumes').innerText = grandTotalVolumes;
+        document.getElementById('print-discount-applied').innerText = (currentDiscountPercent * 100) + "%";
         document.getElementById('print-total-ipi').innerText = formatCurrency(grandIPI);
         document.getElementById('print-total-final').innerText = formatCurrency(grandFinal);
     }
 
-    // Atualiza Subtotais das Categorias
+    // Atualiza Subtotais
     document.querySelectorAll('.category-subtotal').forEach(el => {
         const catId = el.id.replace('subtotal-', '').replace(/-/g, ' '); 
         const matchingCat = Object.keys(catSubtotals).find(key => 
@@ -247,6 +290,24 @@ function recalculateTotals() {
         const val = matchingCat ? catSubtotals[matchingCat] : 0;
         el.innerText = `Subtotal: ${formatCurrency(val)}`;
     });
+}
+
+function updateRowVisuals(uniqueId, basePrice, newPrice, totalLine, totalUnits) {
+    const oldPriceEl = document.getElementById(`old-price-${uniqueId}`);
+    const newPriceEl = document.getElementById(`new-price-${uniqueId}`);
+    
+    newPriceEl.innerText = formatCurrency(newPrice);
+    
+    if (currentDiscountPercent > 0) {
+        oldPriceEl.classList.add('visible');
+        newPriceEl.classList.add('discounted');
+    } else {
+        oldPriceEl.classList.remove('visible');
+        newPriceEl.classList.remove('discounted');
+    }
+
+    document.getElementById(`total-${uniqueId}`).innerText = formatCurrency(totalLine);
+    document.getElementById(`units-${uniqueId}`).innerText = totalUnits;
 }
 
 function filterProducts() {
@@ -280,6 +341,13 @@ function generateWhatsApp() {
         return;
     }
 
+    // CHECK DE MÍNIMO DE VOLUMES
+    const totalVolumes = parseInt(document.getElementById('grand-total-volumes').innerText);
+    if (totalVolumes < 25) {
+        alert(`⚠️ PEDIDO MÍNIMO NÃO ATINGIDO!\n\nA Terraplast exige no mínimo 25 volumes.\nSeu pedido tem apenas ${totalVolumes}.`);
+        return;
+    }
+
     const today = new Date().toLocaleDateString('pt-BR');
     let message = `*PEDIDO TERRAPLAST - ${today}*\n`;
     message += `----------------------------------\n`;
@@ -294,8 +362,8 @@ function generateWhatsApp() {
         message += `\n*${cat.toUpperCase()}*\n`; 
         items.forEach(item => {
             const totalUnits = item.qty * item.emb;
-            const totalItem = item.totalFinal.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
-            const priceUnit = item.price.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+            const totalItem = item.finalTotal.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+            const priceUnit = item.finalPrice.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
             
             message += `- [${item.ref}] ${item.desc}\n`;
             message += `   ${totalUnits} Unid. x R$ ${priceUnit} = *R$ ${totalItem}*\n`;
@@ -303,7 +371,11 @@ function generateWhatsApp() {
     }
 
     const totalGeral = document.getElementById('grand-total-final').innerText;
+    const descPerc = (currentDiscountPercent * 100) + "%";
+    
     message += `\n==================================\n`;
+    message += `*TOTAL VOLUMES: ${totalVolumes}*\n`;
+    message += `*DESCONTO APLICADO: ${descPerc}*\n`;
     message += `*TOTAL GERAL: ${totalGeral}*`;
     message += `\n==================================`;
     
@@ -311,10 +383,21 @@ function generateWhatsApp() {
     window.open(`https://wa.me/?text=${encodedMsg}`, '_blank');
 }
 
+// NOVA FUNÇÃO: IMPRIMIR / PDF COM TRAVA
 function printOrder() {
+    // 1. Verifica se tem algo
     if (Object.keys(cart).length === 0) {
         if(!confirm("O carrinho está vazio. Deseja imprimir o catálogo em branco?")) {
             return;
+        }
+        // Se imprimir em branco, passa direto sem checar volumes
+    } else {
+        // 2. CHECK DE MÍNIMO DE VOLUMES (Só se tiver itens)
+        const totalVolumes = parseInt(document.getElementById('grand-total-volumes').innerText);
+        
+        if (totalVolumes < 25) {
+            alert(`⚠️ PEDIDO MÍNIMO NÃO ATINGIDO!\n\nA Terraplast exige no mínimo 25 volumes para faturamento.\nSeu pedido tem apenas ${totalVolumes}.`);
+            return; // PARA AQUI! Não deixa imprimir.
         }
     }
 
@@ -345,6 +428,15 @@ function resetForm() {
             input.dispatchEvent(new Event('input')); 
         });
         cart = {};
+        // Reset visual prices
+        currentDiscountPercent = 0;
+        document.querySelectorAll('.old-price').forEach(el => el.classList.remove('visible'));
+        document.querySelectorAll('.new-price').forEach(el => {
+            el.classList.remove('discounted');
+            const row = el.closest('tr');
+            if(row) el.innerText = formatCurrency(parseFloat(row.getAttribute('data-price')));
+        });
+
         recalculateTotals();
         document.querySelectorAll('tr').forEach(r => r.classList.remove('active-row'));
         document.getElementById('searchInput').value = '';
@@ -352,7 +444,6 @@ function resetForm() {
     }
 }
 
-// Pequeno helper para fechar/abrir categorias (opcional)
 function toggleCategory(catId) {
     const container = document.getElementById(`table-container-${catId}`);
     if (container.style.display === 'none') {
